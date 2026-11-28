@@ -1,0 +1,107 @@
+# Example: check every deployment with ProofForge (GitHub Actions)
+#
+# This is an EXAMPLE workflow, published as documentation in this repository.
+# It is not a Marketplace action. It calls the public ProofForge API
+# (https://proofforge.live/docs/api) after your deploy step, and:
+#
+#   1. Starts a free scan of the deployed URL (owner_confirmed is required;
+#      by using this workflow on your own repository you are confirming you
+#      own the app or are authorized to test it).
+#   2. Polls for the bounded summary.
+#   3. Fails the job if the scan reports any Critical finding, so a leaked
+#      key or an open table cannot ship silently.
+#
+# Setup:
+#   - Set the repository variable PROOFFORGE_TARGET_URL to your deployed
+#     app's public URL (Settings > Secrets and variables > Actions >
+#     Variables), or replace the env value below.
+#   - Put this job after your deploy step, or trigger it on deployment
+#     status. The scan needs the live public surface.
+#
+# Notes:
+#   - The scan_id the API returns is a private bearer capability. This
+#     workflow keeps it in a step variable only, never echoes it, and the
+#     summary it prints contains no evidence and no report token.
+#   - Rate limits: up to 6 scans per hour and 30 per day per IP. A scan is
+#     at most 40 requests against your app, read-only.
+#   - Prefer the receipt gate instead if you publish ProofForge receipts:
+#     GET https://proofforge.live/api/v1/grade?url=<url> returns 200 only
+#     when a current published receipt passes policy (grade B or better,
+#     no Critical, High or inconclusive findings, receipt under 30 days
+#     old). See the "receipt-gate" job at the bottom of this file.
+
+name: proofforge-scan
+
+on:
+  workflow_dispatch:
+  # Uncomment to run after successful deployments on your default branch:
+  # deployment_status:
+  # push:
+  #   branches: [main]
+
+env:
+  PROOFFORGE_TARGET_URL: ${{ vars.PROOFFORGE_TARGET_URL }}
+
+jobs:
+  scan:
+    if: github.event_name == 'workflow_dispatch' || github.event.deployment_status.state == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Start a ProofForge scan
+        id: start
+        run: |
+          RESPONSE=$(curl -sS -X POST "https://proofforge.live/api/v1/scan" \
+            -H "Content-Type: application/json" \
+            -d "{\"url\": \"${PROOFFORGE_TARGET_URL}\", \"owner_confirmed\": true}")
+          SCAN_ID=$(echo "$RESPONSE" | python3 -c "import sys, json; print(json.load(sys.stdin)['scan_id'])")
+          echo "::add-mask::$SCAN_ID"
+          echo "scan_id=$SCAN_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Poll for the result and fail on Critical findings
+        run: |
+          for i in $(seq 1 30); do
+            RESULT=$(curl -sS "https://proofforge.live/api/v1/scan/${{ steps.start.outputs.scan_id }}" \
+              -H "Authorization: Bearer ${{ steps.start.outputs.scan_id }}")
+            STATUS=$(echo "$RESULT" | python3 -c "import sys, json; print(json.load(sys.stdin).get('status', ''))")
+            if [ "$STATUS" = "done" ]; then
+              echo "$RESULT" | python3 -c "
+          import sys, json
+          r = json.load(sys.stdin)
+          c = r.get('counts', {})
+          print(f\"ProofForge: grade {r.get('grade')} score {r.get('score')} \"
+                f\"critical={c.get('critical',0)} high={c.get('high',0)} \"
+                f\"medium={c.get('medium',0)} low={c.get('low',0)} \"
+                f\"inconclusive={c.get('inconclusive',0)}\")
+          import sys as s
+          s.exit(1 if c.get('critical', 0) > 0 else 0)
+          "
+              exit $?
+            fi
+            if [ "$STATUS" = "error" ]; then
+              echo "ProofForge scan errored; see the API docs for limits and retries."
+              exit 1
+            fi
+            sleep 5
+          done
+          echo "Timed out waiting for the scan."
+          exit 1
+
+  # Alternative: gate on a published receipt instead of starting a scan.
+  # The owner runs a scan, verifies domain control, and publishes the
+  # receipt from the private report (https://proofforge.live/receipts).
+  # This job then verifies that proof exists and is current, without
+  # scanning anything.
+  receipt-gate:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the published ProofForge receipt
+        run: |
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' \
+            "https://proofforge.live/api/v1/grade?url=$(python3 -c "import urllib.parse, os; print(urllib.parse.quote(os.environ['PROOFFORGE_TARGET_URL'], safe=''))")")
+          if [ "$CODE" = "200" ]; then
+            echo "ProofForge receipt check passed: current published proof meets policy."
+          else
+            echo "ProofForge receipt check did not pass (HTTP $CODE): proof is missing, stale, invalid, or below policy."
+            exit 1
+          fi
