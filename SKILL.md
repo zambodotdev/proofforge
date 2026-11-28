@@ -13,7 +13,7 @@ ProofForge (https://proofforge.live) runs a free, read-only scan of an app's pub
 - Before a launch, a demo, or handing an app to a client
 - After any change to database rules, row-level security, or environment variables
 - When an app handles user data through Supabase or Firebase
-- Before calling a deployment "verified": check for a published ProofForge receipt first (step 5)
+- Before calling a deployment "verified": check for a published ProofForge receipt first (step 6)
 
 ## Ways to run it
 
@@ -32,7 +32,7 @@ Treat `scan_id` and report URLs as private credentials. Never paste them into pu
 3. Read the findings in severity order (`get_report`; follow its pagination until every finding is read). Each finding names the exposure and the evidence the scan found on the public surface. Use `explain_finding` for the full text of any finding.
 4. Treat any finding marked **inconclusive** honestly: the scan could not confirm it from outside. Tell the user what could not be confirmed and what would settle it, rather than reporting it as a vulnerability or dropping it. Read the coverage notes the same way: a blocked or skipped check is not a pass.
 5. Apply the first fix (free) with the user, in the order the report gives. Then re-scan to confirm the exposure is closed. A code change alone is not proof the deployment changed.
-6. To verify a deployment someone else claims was checked: call `check_deployment_receipt` with the app URL (or `GET /api/v1/grade?url=`). Say "verified" only when it returns a pass: a published receipt under 30 days old, grade B or better, no Critical, High or inconclusive findings, and complete coverage. Otherwise report the proof as missing, stale, or below policy, exactly as returned.
+6. To verify a deployment someone else claims was checked: call `check_deployment_receipt` with the app URL (or `GET /api/v1/grade?url=`). Say "verified" only when it returns a pass: a published receipt no more than 30 days old, grade B or better, no Critical, High or inconclusive findings, and complete coverage. Otherwise report the proof as missing, stale, or below policy, exactly as returned.
 
 ## The checks
 
