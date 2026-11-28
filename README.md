@@ -21,9 +21,18 @@ AI builders ship fast, and the failure pattern is consistent: the app works, so 
 - [Anatomy of an exposed app](docs/anatomy-of-an-exposed-app.md): the three finding patterns, what each one lets an attacker do, and the fix for each
 - [The checks, as readable rules](rules/): the same checks written out as rule files anyone can read, reuse, or argue with
 
+  - [Leaked secrets](rules/leaked-secrets.md)
+  - [Supabase exposure](rules/supabase-exposure.md)
+  - [Firebase exposure](rules/firebase-exposure.md)
+  - [Security headers](rules/security-headers.md)
+
 ## For agents
 
 [SKILL.md](SKILL.md) is an installable agent skill (`proofforge-audit`): an agent auditing an AI-built app can run the scan, read the findings, and apply the first fix.
+
+Raw file, for agents that fetch skills by URL: https://raw.githubusercontent.com/zambodotdev/proofforge/main/SKILL.md
+
+Run a scan: paste the app's public URL at https://proofforge.live (free, read-only, no account). The rule files above are the readable source for what each finding means and how the fix works.
 
 ## Who builds it
 
