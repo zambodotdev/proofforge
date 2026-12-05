@@ -1,5 +1,7 @@
 # ProofForge
 
+**Free 72-hour trial, live now:** claim your trial key at https://zambo.dev/pricing/#free-trial and run one real job right away (the 72-hour clock starts at your first work call). No card needed. After the trial, a $0.99 Day Pass finishes the day, and $29 covers the month.
+
 **Is your AI-built app leaking?** ProofForge is a free, read-only security scan for AI-built apps. Paste a public URL and see what your app ships to every visitor: leaked keys, open databases, exposed files, missing security headers.
 
 [Scan your app free](https://proofforge.live) · [See a sample report](https://proofforge.live/sample-report) · [How the scan works](https://proofforge.live/methodology) · [Free single-purpose checkers](https://proofforge.live/tools)
